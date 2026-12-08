@@ -487,9 +487,10 @@
   const house=new THREE.Group();house.position.y=FH;scene.add(house);
   let P=house;
 
-  const collIn=[],collOut=[];
+  const collIn=[],collOut=[],collShed=[];
   function cIn(minX,maxX,minZ,maxZ,kind){collIn.push({minX:minX,maxX:maxX,minZ:minZ,maxZ:maxZ,kind:kind||'obj'});}
   function cOut(minX,maxX,minZ,maxZ,kind){collOut.push({minX:minX,maxX:maxX,minZ:minZ,maxZ:maxZ,kind:kind||'obj'});}
+  function cShed(minX,maxX,minZ,maxZ,kind){collShed.push({minX:minX,maxX:maxX,minZ:minZ,maxZ:maxZ,kind:kind||'obj'});}
 
   function addBox(w,h,d,color,x,y,z,o){
     o=o||{};
@@ -1288,6 +1289,99 @@
   P=scene;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({color:0x142a1c,roughness:1,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.02;scene.add(ground);
+
+  // Сарай слева от фасада дома: двустворчатая деревянная дверь на южной стороне и окно на восточной.
+  const SHED={x0:-9.6,x1:-5.0,z0:6.4,z1:11.2,cx:-7.3};
+  let shedDoorG=null,shedDoorHitOut=null,shedDoorHitIn=null,shedDoorP=0,shedDoorAuto=0;
+  (function(){
+    const wallMat=new THREE.MeshStandardMaterial({color:0x6b4428,roughness:.92});
+    const darkWall=new THREE.MeshStandardMaterial({color:0x4c301f,roughness:.95});
+    const trimMat=new THREE.MeshStandardMaterial({color:0x8a633d,roughness:.82});
+    const roofMat=new THREE.MeshStandardMaterial({color:0x34302d,roughness:.9});
+    const glassMat=new THREE.MeshStandardMaterial({color:0x87b2bd,roughness:.25,metalness:.08,transparent:true,opacity:.58});
+    function sb(w,h,d,x,y,z,mat){
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||wallMat);m.position.set(x,y,z);scene.add(m);return m;
+    }
+    // Пол и стены сарая
+    sb(SHED.x1-SHED.x0,.08,SHED.z1-SHED.z0,(SHED.x0+SHED.x1)/2,.04,(SHED.z0+SHED.z1)/2,trimMat);
+    sb(.12,2.7,SHED.z1-SHED.z0,SHED.x0,1.35,(SHED.z0+SHED.z1)/2,wallMat);
+    sb(.12,2.7,SHED.z1-SHED.z0,SHED.x1,1.35,(SHED.z0+SHED.z1)/2,wallMat);
+    sb(SHED.x1-SHED.x0,2.7,.12,(SHED.x0+SHED.x1)/2,1.35,SHED.z0,wallMat);
+    // Северная стена с дверью на южной стороне
+    sb(1.55,2.7,.12,(SHED.x0+SHED.x1)/2-1.4,1.35,SHED.z1,wallMat);
+    sb(1.55,2.7,.12,(SHED.x0+SHED.x1)/2+1.4,1.35,SHED.z1,wallMat);
+    sb(1.25,.55,.12,(SHED.x0+SHED.x1)/2,2.425,SHED.z1,wallMat);
+    // Горизонтальные доски для текстуры стен
+    for(let y=.25;y<2.7;y+=.42){
+      sb(.13,.055,SHED.z1-SHED.z0,SHED.x0+.075,y,(SHED.z0+SHED.z1)/2,darkWall);
+      sb(.13,.055,SHED.z1-SHED.z0,SHED.x1-.075,y,(SHED.z0+SHED.z1)/2,darkWall);
+    }
+    // Силовой каркас
+    [SHED.x0,SHED.x1].forEach(function(x){
+      [SHED.z0,SHED.z1].forEach(function(z){sb(.18,2.9,.18,x,1.45,z,trimMat);});
+    });
+    // Двускатная крыша
+    const roofL=new THREE.Mesh(new THREE.BoxGeometry(5.2,.12,2.75),roofMat);
+    roofL.position.set((SHED.x0+SHED.x1)/2-.86,3.05,(SHED.z0+SHED.z1)/2);roofL.rotation.z=-.58;scene.add(roofL);
+    const roofR=roofL.clone();roofR.position.x=(SHED.x0+SHED.x1)/2+.86;roofR.rotation.z=.58;scene.add(roofR);
+    // Окно на восточной стене
+    sb(.05,1.05,1.42,SHED.x1+.071,1.55,8.55,trimMat);
+    sb(.025,.82,.95,SHED.x1+.082,1.55,8.55,glassMat);
+    sb(.04,.08,1.18,SHED.x1+.09,1.55,8.55,trimMat);
+    sb(.04,.92,.07,SHED.x1+.09,1.55,8.55,trimMat);
+    const shedWinLight=new THREE.PointLight(0xffc56b,.55,7,1.5);shedWinLight.position.set(SHED.x1-.3,1.55,8.55);scene.add(shedWinLight);
+    // Дверь сарая
+    shedDoorG=new THREE.Group();shedDoorG.position.set((SHED.x0+SHED.x1)/2,0,SHED.z1);scene.add(shedDoorG);
+    const doorWood=new THREE.MeshStandardMaterial({color:0x815638,roughness:.85});
+    const doorDark=new THREE.MeshStandardMaterial({color:0x513522,roughness:.9});
+    function sdb(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||doorWood);m.position.set(x,y,z);shedDoorG.add(m);return m;}
+    sdb(1.2,2.18,.09,.6,1.09,0,doorWood);
+    sdb(1.05,.12,.035,.6,.42,.055,doorDark);sdb(1.05,.12,.035,.6,1.75,.055,doorDark);
+    sdb(.12,1.95,.035,.15,1.09,.055,doorDark);sdb(.12,1.95,.035,1.05,1.09,.055,doorDark);
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xd1a54f,metalness:.75,roughness:.25}));
+    knob.position.set(.98,1.05,.09);shedDoorG.add(knob);
+    shedDoorHitOut=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.35,.28),new THREE.MeshBasicMaterial());shedDoorHitOut.position.set((SHED.x0+SHED.x1)/2,1.18,SHED.z1+.02);shedDoorHitOut.visible=false;scene.add(shedDoorHitOut);
+    shedDoorHitIn=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.35,.28),new THREE.MeshBasicMaterial());shedDoorHitIn.position.set((SHED.x0+SHED.x1)/2,1.18,SHED.z1-.08);shedDoorHitIn.visible=false;scene.add(shedDoorHitIn);
+    // Внутренние полки и верстак
+    sb(1.15,.12,2.9,SHED.x0+.75,1.02,8.7,trimMat);
+    sb(.12,2.2,.12,SHED.x0+.75,.12,7.25,trimMat);sb(.12,2.2,.12,SHED.x0+.75,.12,10.15,trimMat);
+    [.45,1.05,1.65,2.25].forEach(function(y){sb(1.2,.055,.12,SHED.x0+.75,y,10.05,trimMat);});
+    // Ящики и банки на полках
+    sb(.28,.22,.18,SHED.x0+.75,.66,10.03,darkWall);sb(.24,.18,.16,SHED.x0+.75,1.26,10.03,trimMat);
+    sb(.34,.16,.22,SHED.x0+.75,1.86,10.03,new THREE.MeshStandardMaterial({color:0x8a5a30,roughness:.8}));
+    // Верстак напротив окна
+    sb(1.7,.12,.65,SHED.x1-.95,.82,8.55,trimMat);
+    [-.62,.62].forEach(function(dx){sb(.12,.8,.12,SHED.x1-.95+dx,.40,8.55,trimMat);});
+    // Инструменты на верстаке
+    sb(.36,.06,.24,SHED.x1-1.35,.91,8.55,new THREE.MeshStandardMaterial({color:0x3c3b3b,roughness:.5,metalness:.45}));
+    const axeHandle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.05,10),trimMat);axeHandle.position.set(SHED.x1-.48,1.08,7.35);axeHandle.rotation.z=.18;scene.add(axeHandle);
+    const axeHead=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.08),new THREE.MeshStandardMaterial({color:0x777b7f,roughness:.35,metalness:.75}));axeHead.position.set(SHED.x1-.38,1.55,7.35);axeHead.rotation.z=.18;scene.add(axeHead);
+    // Лопата и грабли у стены
+    const toolWood=new THREE.MeshStandardMaterial({color:0x98683d,roughness:.85});
+    const toolSteel=new THREE.MeshStandardMaterial({color:0x777b7f,roughness:.35,metalness:.7});
+    const shovelHandle=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.7,10),toolWood);shovelHandle.position.set(SHED.x0+.75,1.0,7.05);scene.add(shovelHandle);
+    const shovelBlade=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.08),toolSteel);shovelBlade.position.set(SHED.x0+.75,.18,7.05);shovelBlade.rotation.z=.05;scene.add(shovelBlade);
+    sb(.08,1.55,.08,SHED.x0+1.15,.85,7.05,toolWood);
+    for(let i=-2;i<=2;i++)sb(.04,.38,.04,SHED.x0+1.15+i*.09,.25,7.05,toolSteel);
+    // Пила на стене
+    const saw=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,6,22,Math.PI),toolSteel);saw.position.set(SHED.cx,1.72,SHED.z0+.08);saw.rotation.z=Math.PI/2;scene.add(saw);
+    // Рубанок, молоток и верёвка
+    sb(.48,.12,.18,SHED.x1-1.55,.93,8.55,new THREE.MeshStandardMaterial({color:0x4f3321,roughness:.9}));
+    const hammerHandle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.55,10),toolWood);hammerHandle.position.set(SHED.x1-1.3,1.02,8.88);hammerHandle.rotation.z=Math.PI/2;scene.add(hammerHandle);
+    sb(.24,.12,.12,SHED.x1-1.55,1.05,8.88,toolSteel);
+    const ropeMat=new THREE.MeshStandardMaterial({color:0xc3a66f,roughness:.95});
+    for(let i=0;i<4;i++){const rope=new THREE.Mesh(new THREE.TorusGeometry(.11+i*.035,.012,5,16),ropeMat);rope.position.set(SHED.x1-.35,.27,9.95+i*.12);scene.add(rope);}
+    // Ограничения входа и предметов для двух режимов
+    cOut(SHED.x0-.05,SHED.x0+.05,SHED.z0,SHED.z1,'shed');
+    cOut(SHED.x1-.05,SHED.x1+.05,SHED.z0,SHED.z1,'shed');
+    cOut(SHED.x0,SHED.x1,SHED.z0-.05,SHED.z0+.05,'shed');
+    cOut(SHED.x0,SHED.x1,SHED.z1-.05,SHED.z1+.05,'shed');
+    cShed(SHED.x0-.05,SHED.x0+.55,SHED.z0,SHED.z1,'shed-wall');
+    cShed(SHED.x1-.55,SHED.x1+.05,SHED.z0,SHED.z1,'shed-wall');
+    cShed(SHED.x0,SHED.x1,SHED.z0-.05,SHED.z0+.55,'shed-wall');
+    cShed(SHED.x0,SHED.cx-.65,SHED.z1-.55,SHED.z1+.05,'shed-wall');
+    cShed(SHED.cx+.65,SHED.x1,SHED.z1-.55,SHED.z1+.05,'shed-wall');
+  })();
 
   // генератор прислонён к задней (северной) стене дома и подключён кабелем к щитку
   const genG=new THREE.Group();genG.position.set(.45,0,-5.68);scene.add(genG);
@@ -3352,7 +3446,10 @@
   /* ---------- столкновения и высота пола ---------- */
   function blockedBy(x,z){
     let list;
-    if(mode==='in'){
+    if(mode==='shed'){
+      if(x<SHED.x0+.18||x>SHED.x1-.18||z<SHED.z0+.18||z>SHED.z1-.18)return {kind:'shed-wall'};
+      list=collShed;
+    }else if(mode==='in'){
       if(z>IN_LIM){
         if(doorAng>1.1&&x>-2.43&&x<-1.57&&z<5.95)return null;
         return {kind:'door'};
@@ -3374,7 +3471,7 @@
     return null;
   }
   function floorYAt(x,z){
-    if(mode==='in')return FH;
+    if(mode==='in'||mode==='shed')return FH;
     if(x>-2.5&&x<-1.5&&z>4.3&&z<=5.12)return FH;
     if(x>=DK.x0&&x<=DK.x1&&z>=DK.z0-.02&&z<=DK.z1)return FH;
     if(z>=5.4&&z<=7.0){
@@ -3404,6 +3501,20 @@
   function setDoor(p){const mn=doorInWay()?.66:0;doorP=clamp(p,mn,1);doorAng=DOOR_MAX*doorP*doorP*(3-2*doorP);doorG.rotation.y=-doorAng;}
   function doorToggle(){doorAuto=doorNextDir();}
   function doorOpenOK(){return doorAng>1.1;}
+  function shedDoorToggle(){setShedDoor(shedDoorP>.5?0:1);}
+  function setShedDoor(p){
+    shedDoorP=clamp(p,0,1);shedDoorG&&(shedDoorG.rotation.y=-shedDoorP*1.45);
+  }
+  async function shedTransit(toShed){
+    state='busy';mvIn=0;vel=0;
+    fadeEl.style.opacity=1;await wait(500);
+    if(toShed){mode='shed';pos.x=SHED.cx;pos.z=10.55;faceTo(0,true);}
+    else{mode='out';pos.x=SHED.cx;pos.z=11.45;faceTo(Math.PI,true);setShedDoor(0);}
+    pitch=pitchT=0;pitchV=0;floorH=FH;resetSway();
+    await wait(150);
+    fadeEl.style.opacity=0;await wait(450);
+    state='walk';setUI('walk');
+  }
   async function transit(toOut){
     state='busy';mvIn=0;vel=0;
     fadeEl.style.opacity=1;await wait(500);
@@ -3563,7 +3674,11 @@
     if(state!=='walk')return;
     ray.setFromCamera(centerNdc,camera);
     const C=[];
-    if(mode==='in'){
+    if(mode==='shed'){
+      C.push([[shedDoorHitIn,shedDoorG],3,shedDoorP>.5?'выйти':'открыть',function(){
+        if(shedDoorP>.5)shedTransit(false);else shedDoorToggle();
+      }]);
+    }else if(mode==='in'){
       C.push([[tower],2.3,caseOn?'выключить блок':'включить блок',powerCase]);
       C.push([[monHit],2.6,monOn?'выключить монитор':'включить монитор',powerMon]);
       C.push([[lightSwHit],2.5,lightOn?'выключить свет':'включить свет',toggleLight]);
@@ -3576,6 +3691,9 @@
       C.push([lanternHeld?[hookHit]:[hookHit,lantern],3.6,lanternHeld?'повесить фонарь':'взять фонарь',toggleLantern]);
       C.push([[doorHitOut,doorG],3,doorNextDir()>0?'открыть':'закрыть',doorToggle]);
       C.push([[genHit],3.4,genOn?'выключить генератор':'включить генератор',toggleGen]);
+      C.push([[shedDoorHitOut,shedDoorG],3,shedDoorP>.5?'войти':'открыть',function(){
+        if(shedDoorP>.5)shedTransit(true);else shedDoorToggle();
+      }]);
     }
     let bd=1e9;
     for(let i=0;i<C.length;i++){
@@ -4004,12 +4122,11 @@
   /* ---- прогресс ---- */
   const prog={};
   function trackProg(){
-    if(state==='walk'||state==='seated')prog.woke=1;
     if(lampOn)prog.lamp=1;
     if(!lightOn)prog.light=1;
     if(lanternHeld)prog.lantern=1;
     if(doorP>.5)prog.door=1;
-    if(mode==='out')prog.out=1;
+    if(mode==='out'||mode==='shed')prog.out=1;
     if(mode==='out'&&Math.hypot(pos.x-.45,pos.z+5.68)<2.4)prog.gen=1;
     if(state==='seated')prog.seat=1;
     if(os.stage==='desktop')prog.desk=1;
@@ -4026,7 +4143,7 @@
     let sx=pos.x,sz=pos.z;
     if(state==='seated'){sx=SEAT_X;sz=-2.75;}
     return {lying:lying,x:sx,z:sz,yaw:yawT,mode:mode,lightOn:lightOn,lampOn:lampOn,genOn:genOn,caseOn:caseOn,monOn:monOn,
-      door:doorP,lantern:lanternHeld,prog:Object.keys(prog)};
+      door:doorP,shedDoor:shedDoorP,lantern:lanternHeld,prog:Object.keys(prog)};
   }
   function doSave(){
     if(curSlot<0)return;
@@ -4076,17 +4193,18 @@
     vel=0;mvx=0;mvz=0;mvIn=0;lookIn=0;joyEnd();
     if(lanternHeld)toggleLantern();
     lightOn=true;lampOn=false;genOn=true;caseOn=false;monOn=false;
-    applyPower();genHum();setDoor(0);
+    applyPower();genHum();setDoor(0);setShedDoor(0);
     for(const k in prog)delete prog[k];
     fadeEl.style.opacity=0;resetSway();
   }
   function applySave(d){
-    mode=d.mode==='out'?'out':'in';
+    mode=d.mode==='shed'?'shed':(d.mode==='out'?'out':'in');
     pos.x=d.x;pos.z=d.z;
     lightOn=!!d.lightOn;lampOn=!!d.lampOn;genOn=d.genOn!==false;caseOn=!!d.caseOn;monOn=!!d.monOn;
     (d.prog||[]).forEach(function(k){prog[k]=1;});
     applyPower();genHum();
     setDoor(d.door||0);
+    setShedDoor(d.shedDoor||0);
     if(d.lantern&&!lanternHeld)toggleLantern();
     setLid(0);roll=0;
     if(d.lying){
