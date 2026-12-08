@@ -1289,95 +1289,6 @@
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({color:0x142a1c,roughness:1,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.02;scene.add(ground);
 
-  // Сарай, впритык к правой лицевой стене дома, с дверью и боковым окном.
-  const SHED={x0:5.12,x1:9.12,z0:-1.15,z1:3.85,cx:7.12};
-  let shedDoorG=null,shedDoorHit=null,shedDoorP=0;
-  (function(){
-    const logMat=new THREE.MeshStandardMaterial({color:LOG_COLOR,roughness:.95});
-    const darkLog=new THREE.MeshStandardMaterial({color:0x3b2417,roughness:.95});
-    const frameMat=new THREE.MeshStandardMaterial({color:0x24170f,roughness:.95});
-    const roofMat=new THREE.MeshStandardMaterial({color:0x30231d,roughness:.92});
-    const glassMat=new THREE.MeshStandardMaterial({color:0x83aebb,roughness:.18,metalness:.08,transparent:true,opacity:.62});
-    function sb(w,h,d,x,y,z,mat){
-      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||logMat);m.position.set(x,y,z);scene.add(m);return m;
-    }
-    function logWall(w,h,d,x,y,z){
-      sb(w,h,d,x,y,z,logMat);
-      const n=Math.max(2,Math.round(h/.38));
-      for(let i=1;i<n;i++)sb(w+.012,.025,d,x,y-h/2+i*h/n,z,darkLog);
-    }
-    // Фундамент и пол.
-    sb(4.18,.20,5.18,7.12,.10,1.35,frameMat);
-    sb(3.92,.10,4.92,7.12,.24,1.35,new THREE.MeshStandardMaterial({color:0x9b6a3c,roughness:.85}));
-    // Западная стенка совмещена со стеной дома.
-    sb(.16,2.75,5.0,5.12,1.51,1.35,logMat);
-    // Северная и южная стенки.
-    sb(4.0,2.75,.16,7.12,1.51,-1.15,logMat);
-    sb(4.0,2.75,.16,7.12,1.51,3.85,logMat);
-    // Правая стенка с одним оконным проёмом.
-    logWall(.16,2.75,1.28,9.12,1.51,-.02);
-    logWall(.16,.92,1.08,9.12,.46,2.33);
-    logWall(.16,.92,1.08,9.12,2.56,2.33);
-    logWall(.16,.92,1.08,9.12,.46,3.22);
-    logWall(.16,.92,1.08,9.12,2.56,3.22);
-    // Угловые стойки и горизонтальные венцы.
-    [[5.12,-1.15],[9.12,-1.15],[5.12,3.85],[9.12,3.85]].forEach(function(p){
-      sb(.20,2.92,.20,p[0],1.46,p[1],frameMat);
-    });
-    for(let y=.38;y<2.74;y+=.47){
-      sb(4.0,.035,.20,7.12,y,-1.15,darkLog);
-      sb(4.0,.035,.20,7.12,y,3.85,darkLog);
-      sb(.20,.035,5.0,5.12,y,1.35,darkLog);
-      sb(.20,.035,5.0,9.12,y,1.35,darkLog);
-    }
-    // Нормальная двускатная крыша: стропила и два деревянных ската.
-    const ridge=3.42;
-    const roofL=new THREE.Mesh(new THREE.BoxGeometry(2.18,.10,5.35),roofMat);
-    roofL.position.set(6.14,2.94,1.35);roofL.rotation.z=-.62;scene.add(roofL);
-    const roofR=new THREE.Mesh(new THREE.BoxGeometry(2.18,.10,5.35),roofMat);
-    roofR.position.set(8.10,2.94,1.35);roofR.rotation.z=.62;scene.add(roofR);
-    sb(.16,.16,5.35,7.12,ridge,1.35,frameMat);
-    sb(.12,.12,5.35,5.12,2.52,1.35,frameMat);
-    sb(.12,.12,5.35,9.12,2.52,1.35,frameMat);
-    // Дверь по-северной стороне сарая, как у фасада дома.
-    const doorZ=-1.15;
-    const doorX=7.12;
-    addBox(1.25,.10,.18,0x1d130e,doorX,.24,doorZ-.06);
-    addBox(1.38,.14,.18,0x1d130e,doorX,2.82,doorZ-.06);
-    addBox(.12,2.58,.18,0x1d130e,doorX-.64,1.52,doorZ-.06);
-    addBox(.12,2.58,.18,0x1d130e,doorX+.64,1.52,doorZ-.06);
-    shedDoorG=new THREE.Group();shedDoorG.position.set(doorX-.58,0,doorZ-.08);scene.add(shedDoorG);
-    function doorBox(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||logMat);m.position.set(x,y,z);shedDoorG.add(m);return m;}
-    doorBox(1.16,2.54,.09,.58,1.50,0,logMat);
-    doorBox(.98,.12,.035,.58,.48,.05,darkLog);doorBox(.98,.12,.035,.58,2.50,.05,darkLog);
-    doorBox(.10,2.40,.035,.10,1.50,.05,darkLog);doorBox(.10,2.40,.035,1.06,1.50,.05,darkLog);
-    doorBox(.10,2.40,.035,.58,1.50,.05,darkLog);
-    const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xd1a54f,metalness:.75,roughness:.25}));
-    knob.position.set(1.02,1.50,.09);shedDoorG.add(knob);
-    shedDoorHit=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.7,.30),new THREE.MeshBasicMaterial());
-    shedDoorHit.position.set(doorX,1.45,doorZ-.26);shedDoorHit.visible=false;scene.add(shedDoorHit);
-    // Окно на правой стене — как в доме: рамка, стекло и подоконник.
-    sb(.07,.08,1.62,9.20,2.42,2.32,frameMat);
-    sb(.07,.08,1.62,9.20,.66,2.32,frameMat);
-    sb(.07,1.84,.08,9.20,1.54,1.51,frameMat);
-    sb(.07,1.84,.08,9.20,1.54,3.13,frameMat);
-    sb(.07,1.84,.04,9.21,1.54,2.32,frameMat);
-    sb(.04,.06,1.48,9.23,1.54,2.32,frameMat);
-    sb(.025,1.55,1.38,9.225,1.54,2.32,glassMat);
-    sb(.18,.06,1.82,9.28,.68,2.32,frameMat);
-    // Полки и инструменты видны изнутри, но стройка остаётся только у правой стенки.
-    sb(.14,2.18,.12,5.42,.31,3.25,frameMat);
-    [.72,1.25,1.78,2.31].forEach(function(y){sb(1.08,.055,.55,5.96,y,3.25,logMat);});
-    sb(1.25,.12,.62,7.55,.93,2.95,logMat);
-    [[6.2,.82,.54],[7.0,.82,.54],[7.8,.82,.54],[8.5,.82,.54]].forEach(function(p){
-      sb(p[1],.18,.16,p[0],p[1]+.30,3.38,darkLog);
-    });
-    cOut(5.02,5.22,-1.25,3.95,'shed');
-    cOut(9.02,9.22,-1.25,3.95,'shed');
-    cOut(5.02,9.22,-1.25,-1.05,'shed');
-    cOut(5.02,9.22,3.75,3.95,'shed');
-  })();
-
   // генератор прислонён к задней (северной) стене дома и подключён кабелем к щитку
   const genG=new THREE.Group();genG.position.set(.45,0,-5.68);scene.add(genG);
   const genHit=new THREE.Mesh(new THREE.BoxGeometry(1.25,.95,.85),new THREE.MeshBasicMaterial());
@@ -3493,10 +3404,6 @@
   function setDoor(p){const mn=doorInWay()?.66:0;doorP=clamp(p,mn,1);doorAng=DOOR_MAX*doorP*doorP*(3-2*doorP);doorG.rotation.y=-doorAng;}
   function doorToggle(){doorAuto=doorNextDir();}
   function doorOpenOK(){return doorAng>1.1;}
-  function shedDoorToggle(){setShedDoor(shedDoorP>.5?0:1);}
-  function setShedDoor(p){
-    shedDoorP=clamp(p,0,1);shedDoorG&&(shedDoorG.rotation.y=-shedDoorP*1.45);
-  }
   async function transit(toOut){
     state='busy';mvIn=0;vel=0;
     fadeEl.style.opacity=1;await wait(500);
@@ -3669,7 +3576,6 @@
       C.push([lanternHeld?[hookHit]:[hookHit,lantern],3.6,lanternHeld?'повесить фонарь':'взять фонарь',toggleLantern]);
       C.push([[doorHitOut,doorG],3,doorNextDir()>0?'открыть':'закрыть',doorToggle]);
       C.push([[genHit],3.4,genOn?'выключить генератор':'включить генератор',toggleGen]);
-      C.push([[shedDoorHit,shedDoorG],3,shedDoorP>.5?'закрыть':'открыть',shedDoorToggle]);
     }
     let bd=1e9;
     for(let i=0;i<C.length;i++){
@@ -4119,7 +4025,7 @@
     let sx=pos.x,sz=pos.z;
     if(state==='seated'){sx=SEAT_X;sz=-2.75;}
     return {lying:lying,x:sx,z:sz,yaw:yawT,mode:mode,lightOn:lightOn,lampOn:lampOn,genOn:genOn,caseOn:caseOn,monOn:monOn,
-      door:doorP,shedDoor:shedDoorP,lantern:lanternHeld,prog:Object.keys(prog)};
+      door:doorP,lantern:lanternHeld,prog:Object.keys(prog)};
   }
   function doSave(){
     if(curSlot<0)return;
@@ -4169,7 +4075,7 @@
     vel=0;mvx=0;mvz=0;mvIn=0;lookIn=0;joyEnd();
     if(lanternHeld)toggleLantern();
     lightOn=true;lampOn=false;genOn=true;caseOn=false;monOn=false;
-    applyPower();genHum();setDoor(0);setShedDoor(0);
+    applyPower();genHum();setDoor(0);
     for(const k in prog)delete prog[k];
     fadeEl.style.opacity=0;resetSway();
   }
@@ -4180,7 +4086,6 @@
     (d.prog||[]).forEach(function(k){prog[k]=1;});
     applyPower();genHum();
     setDoor(d.door||0);
-    setShedDoor(d.shedDoor||0);
     if(d.lantern&&!lanternHeld)toggleLantern();
     setLid(0);roll=0;
     if(d.lying){
