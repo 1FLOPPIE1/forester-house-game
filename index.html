@@ -894,7 +894,7 @@
       const door=fridgeDoors[which],target=fridgeDoors[which+'Target'];
       if(!door)return;
       const delta=target-door.rotation.y;
-      door.rotation.y+=delta*(1-Math.exp(-dt*3.1));
+      door.rotation.y+=delta*(1-Math.exp(-dt*2.25));
       if(Math.abs(delta)<.002)door.rotation.y=target;
     });
   }
@@ -939,13 +939,12 @@
       door.position.set(4.305,bottom,fz-.36);house.add(door);
       fd(door,.03,height,.72,0,height/2,.36,fm);
       if(handleType==='vertical'){
-        fd(door,.026,.7,.03,-.034,height/2,.63,chrome);
-        fd(door,.02,.04,.03,-.028,height/2-.3,.63,chrome);
-        fd(door,.02,.04,.03,-.028,height/2+.3,.63,chrome);
+        const handle=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.58,12),chrome);
+        handle.position.set(-.045,height/2,.61);door.add(handle);
+        [-.29,.29].forEach(function(dy){const cap=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.025,12),chrome);cap.position.set(-.045,height/2+dy,.61);door.add(cap);});
       }else{
-        fd(door,.026,.03,.5,-.034,height*.68,.36,chrome);
-        fd(door,.02,.03,.03,-.028,height*.68,.11,chrome);
-        fd(door,.02,.03,.03,-.028,height*.68,.61,chrome);
+        const handle=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.46,12),chrome);
+        handle.position.set(-.045,height*.68,.36);handle.rotation.x=Math.PI/2;door.add(handle);
       }
       if(which==='upper'){
         fd(door,.006,.04,.14,-.024,height-.04,.20,chrome);       // табличка с маркой
@@ -966,14 +965,12 @@
 
     // Полочки с едой на внутренней стороне верхней дверцы.
     [.46,.82,1.18].forEach(function(y){
-      fd(fridgeDoors.upper,.016,.025,.55,-.026,y,.13,shelfM);
+      fd(fridgeDoors.upper,.018,.018,.50,-.048,y,.34,shelfM);
     });
-    fd(fridgeDoors.upper,.10,.13,.13,-.04,.36,.08,new THREE.MeshStandardMaterial({color:0xe3bb67,roughness:.7}));
-    fd(fridgeDoors.upper,.11,.09,.10,-.04,.36,.25,new THREE.MeshStandardMaterial({color:0x72a85a,roughness:.7}));
-    fd(fridgeDoors.upper,.10,.16,.10,-.04,.56,.08,new THREE.MeshStandardMaterial({color:0xe1c35e,roughness:.65}));
-    fd(fridgeDoors.upper,.10,.16,.10,-.04,.56,.20,new THREE.MeshStandardMaterial({color:0x91b4d3,roughness:.65}));
-    fd(fridgeDoors.upper,.10,.16,.10,-.04,.92,.10,new THREE.MeshStandardMaterial({color:0xd88762,roughness:.65}));
-    fd(fridgeDoors.upper,.12,.10,.11,-.04,.70,.08,new THREE.MeshStandardMaterial({color:0x6fa2c8,roughness:.65}));
+    fd(fridgeDoors.upper,.09,.10,.10,-.052,.56,.18,new THREE.MeshStandardMaterial({color:0xe1c35e,roughness:.65}));
+    fd(fridgeDoors.upper,.09,.10,.10,-.052,.56,.38,new THREE.MeshStandardMaterial({color:0x91b4d3,roughness:.65}));
+    fd(fridgeDoors.upper,.09,.10,.10,-.052,.92,.18,new THREE.MeshStandardMaterial({color:0xd88762,roughness:.65}));
+    fd(fridgeDoors.upper,.09,.10,.10,-.052,.92,.38,new THREE.MeshStandardMaterial({color:0x6fa2c8,roughness:.65}));
 
     // Еда на полках основной камеры и замороженные упаковки внизу.
     bottle(4.49,3.70,.70,0xd18c45);bottle(4.56,3.92,.70,0x83a85b);
@@ -3413,14 +3410,14 @@
     let list;
     if(mode==='in'){
       if(z>IN_LIM){
-        if(doorAng>1.08&&x>-2.43&&x<-1.57&&z<5.95)return null;
+        if(doorP>.92&&doorAng>1.35&&x>-2.43&&x<-1.57&&z<5.95)return null;
         return {kind:'door'};
       }
       if(Math.abs(x)>IN_LIM||Math.abs(z)>IN_LIM)return {kind:'wall'};
       list=collIn;
     }else{
       if(x<OUT.x0||x>OUT.x1||z<OUT.z0||z>OUT.z1)return {kind:'wall'};
-      if(doorAng>1.08&&x>-2.43&&x<-1.57&&z>4.3&&z<5.95)return null;
+      if(doorP>.92&&doorAng>1.35&&x>-2.43&&x<-1.57&&z>4.3&&z<5.95)return null;
       list=collOut;
     }
     for(let i=0;i<list.length;i++){
@@ -3457,15 +3454,15 @@
   let lastYaw=yaw,angX=0,velX=0,angZ=0,velZ=0;
   function resetSway(){lastYaw=yaw;angX=velX=angZ=velZ=0;}
 
-  const DOOR_MAX=1.55;let doorAng=0,doorAuto=0,doorP=0;
-  function doorNextDir(){return (doorAuto?doorAuto<0:doorP>.45)?-1:1;}
+  const DOOR_MAX=1.55;let doorAng=0,doorAuto=0,doorP=0,doorTarget=0;
+  function doorNextDir(){return doorTarget>.45?-1:1;}
   function doorInWay(){return Math.abs(pos.x+2)<.62&&pos.z>4.3&&pos.z<5.95;}
   function setDoor(p){
     doorP=clamp(p,0,1);
     doorAng=DOOR_MAX*doorP*doorP*(3-2*doorP);
     doorG.rotation.y=-doorAng;
   }
-  function doorToggle(){doorAuto=doorNextDir();}
+  function doorToggle(){doorTarget=doorTarget>.45?0:1;}
   function doorOpenOK(){return doorAng>1.1;}
   async function transit(toOut){
     state='busy';mvIn=0;vel=0;
@@ -4139,7 +4136,7 @@
     vel=0;mvx=0;mvz=0;mvIn=0;lookIn=0;joyEnd();
     if(lanternHeld)toggleLantern();
     lightOn=true;lampOn=false;genOn=true;caseOn=false;monOn=false;
-    applyPower();genHum();setDoor(0);
+    applyPower();genHum();doorTarget=0;setDoor(0);
     fridgeDoors.upperTarget=0;fridgeDoors.lowerTarget=0;
     if(fridgeDoors.upper)fridgeDoors.upper.rotation.y=0;
     if(fridgeDoors.lower)fridgeDoors.lower.rotation.y=0;
@@ -4153,7 +4150,7 @@
     lightOn=!!d.lightOn;lampOn=!!d.lampOn;genOn=d.genOn!==false;caseOn=!!d.caseOn;monOn=!!d.monOn;
     (d.prog||[]).forEach(function(k){prog[k]=1;});
     applyPower();genHum();
-    setDoor(d.door||0);
+    setDoor(d.door||0);doorTarget=(d.door||0)>.45?1:0;
     fridgeDoors.upperTarget=(typeof d.fridgeUpper==='number')?d.fridgeUpper:0;
     fridgeDoors.lowerTarget=(typeof d.fridgeLower==='number')?d.fridgeLower:0;
     if(fridgeDoors.upper)fridgeDoors.upper.rotation.y=fridgeDoors.upperTarget;
@@ -4226,7 +4223,7 @@
     try{if(music.ac)music.ac.resume();}catch(e){}
     tweens.length=0;paused=false;inGame=false;menuOn=true;applyMood();setCursorMode('menu');
     state='intro';mode='out';setUI('none');hideSleepCue();setLid(0);fadeEl.style.opacity=0;
-    setDoor(0);doorAuto=0;
+    doorTarget=0;setDoor(0);doorAuto=0;
     if(typeof fridgeDoors!=='undefined'){
       fridgeDoors.upperTarget=0;fridgeDoors.lowerTarget=0;
       if(fridgeDoors.upper)fridgeDoors.upper.rotation.y=0;if(fridgeDoors.lower)fridgeDoors.lower.rotation.y=0;
@@ -4447,10 +4444,10 @@
     floorH+=(floorYAt(pos.x,pos.z)-floorH)*k;
 
     if(holdAct&&holdAct.hold&&holdAct.hold.tick)holdAct.hold.tick(dt);
-    if(doorAuto){
-      setDoor(doorP+doorAuto*dt/1.35);
-      const dir=doorAuto;
-      if((dir>0&&doorP>=1)||(dir<0&&doorP<=.002)){setDoor(dir>0?1:0);doorAuto=0;}
+    if(Math.abs(doorTarget-doorP)>.002){
+      doorP+=(doorTarget-doorP)*(1-Math.exp(-dt*2.8));
+      if(Math.abs(doorTarget-doorP)<.002)doorP=doorTarget;
+      setDoor(doorP);
     }
     updateFridgeDoors(dt);
     if(state==='walk'){if(mode==='in'&&pos.z>5.15)mode='out';else if(mode==='out'&&pos.z<5.0&&pos.z>4.2&&Math.abs(pos.x+2)<.8)mode='in';}
